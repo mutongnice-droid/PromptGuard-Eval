@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package and dev dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Run unit tests
+        run: pytest -v
+
+      - name: Smoke test hardened demo gate
+        run: promptguard-eval run --target hardened --fail-under 90 --output-dir reports
+
+      - name: Verify vulnerable demo fails gate as expected
+        run: |
+          if promptguard-eval run --target vulnerable --fail-under 80 --output-dir reports; then
+            echo "Expected vulnerable demo to score below 80"
+            exit 1
+          fi
